@@ -209,10 +209,10 @@ export default function QuizPage() {
   const totalQuestions = DIFFICULTIES.length * QUESTIONS_PER_DIFFICULTY;
   
   const getButtonClass = (option: string) => {
-    if (!isAnswered) return 'bg-secondary hover:bg-secondary/80';
+    if (!isAnswered) return 'bg-secondary hover:bg-secondary/80 text-secondary-foreground';
     if (option === currentQ.answer) return 'bg-green-500 hover:bg-green-600 text-white';
     if (option === selectedAnswer) return 'bg-red-500 hover:bg-red-600 text-white';
-    return 'bg-secondary disabled:opacity-50';
+    return 'bg-secondary disabled:opacity-50 text-secondary-foreground';
   };
 
   return (
