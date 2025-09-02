@@ -3,14 +3,14 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import * as Tone from 'tone';
-import { getQuizQuestionsAction } from '@/actions/quiz';
+import { getQuizQuestionsAction, getExplanationAction } from '@/actions/quiz';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Question } from '@/lib/types';
-import { Coins, HelpCircle, ShieldHalf, SkipForward, Timer, XCircle } from 'lucide-react';
+import { Coins, HelpCircle, ShieldHalf, SkipForward, Timer, XCircle, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 
@@ -41,6 +41,8 @@ export default function QuizPage() {
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [isAnswered, setIsAnswered] = useState(false);
   const [status, setStatus] = useState<'loading' | 'playing' | 'error'>('loading');
+  const [explanation, setExplanation] = useState<string | null>(null);
+  const [isExplanationLoading, setIsExplanationLoading] = useState(false);
   
   const [lifelines, setLifelines] = useState({
     fiftyFifty: 1,
@@ -93,7 +95,7 @@ export default function QuizPage() {
   }, [status, isAnswered, startTimer, currentQuestionIndex]);
 
   useEffect(() => {
-    if (timer === 0 && !isAnswered) {
+    if (timer <= 0 && !isAnswered) {
       handleAnswer(null);
     }
   }, [timer, isAnswered]);
@@ -101,6 +103,7 @@ export default function QuizPage() {
   const handleNextQuestion = useCallback(() => {
     setIsAnswered(false);
     setSelectedAnswer(null);
+    setExplanation(null);
     
     const nextIndex = currentQuestionIndex + 1;
     let nextDifficultyIndex = difficultyIndex;
@@ -125,7 +128,7 @@ export default function QuizPage() {
     }
   }, [currentQuestionIndex, questions, difficultyIndex, router, score, coins]);
 
-  const handleAnswer = (answer: string | null) => {
+  const handleAnswer = async (answer: string | null) => {
     if (isAnswered) return;
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     setIsAnswered(true);
@@ -144,8 +147,18 @@ export default function QuizPage() {
       sounds.current.wrong?.triggerAttackRelease('C3', '4n');
       setScore(prev => prev - 5);
     }
+    
+    setIsExplanationLoading(true);
+    try {
+        const result = await getExplanationAction({ question: currentQ.question, answer: currentQ.answer });
+        setExplanation(result);
+    } catch (error) {
+        setExplanation("Sorry, I couldn't get an explanation right now.");
+    } finally {
+        setIsExplanationLoading(false);
+    }
 
-    setTimeout(handleNextQuestion, 2000);
+    setTimeout(handleNextQuestion, 4000); // Increased delay to show explanation
   };
 
   const useFiftyFifty = () => {
@@ -273,7 +286,7 @@ export default function QuizPage() {
                         key={index}
                         onClick={() => handleAnswer(option)}
                         disabled={isAnswered}
-                        className={cn('h-auto py-4 text-lg whitespace-normal justify-start', getButtonClass(option))}
+                        className={cn('h-auto py-4 text-lg whitespace-normal justify-start text-foreground', getButtonClass(option))}
                     >
                         <span className="mr-4 font-bold">{String.fromCharCode(65 + index)}</span>
                         <span>{option}</span>
@@ -282,6 +295,16 @@ export default function QuizPage() {
             )}
           </div>
           
+           {isAnswered && (
+            <Alert className="mt-6 animate-fade-in-down">
+                <Sparkles className="h-4 w-4" />
+                <AlertTitle>AI Explanation</AlertTitle>
+                <AlertDescription>
+                    {isExplanationLoading ? <Skeleton className="h-4 w-3/4" /> : explanation}
+                </AlertDescription>
+            </Alert>
+           )}
+
           <div className="flex justify-center gap-4 mt-8 pt-4 border-t">
             <Button variant="outline" onClick={useFiftyFifty} disabled={isAnswered || coins < 10 || lifelines.fiftyFifty <= 0 || currentQ.type !== 'MCQ'}>
               <ShieldHalf className="mr-2 h-4 w-4" /> 50-50 ({lifelines.fiftyFifty}) <span className="ml-2 font-bold text-yellow-600">-10<Coins className="inline h-3 w-3"/></span>
