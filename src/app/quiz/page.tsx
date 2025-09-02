@@ -64,7 +64,17 @@ function Quiz() {
     sounds.current.correct = new Tone.Synth().toDestination();
     sounds.current.wrong = new Tone.MonoSynth({ oscillator: { type: 'fatsawtooth' }, envelope: { attack: 0.01, decay: 0.4, sustain: 0, release: 0.4 } }).toDestination();
     sounds.current.lifeline = new Tone.Synth({ oscillator: { type: 'pulse', width: 0.2 }, envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 } }).toDestination();
-    // Reset state when component mounts for a new game
+    
+    // Cleanup tones on unmount
+    return () => {
+        sounds.current.correct?.dispose();
+        sounds.current.wrong?.dispose();
+        sounds.current.lifeline?.dispose();
+    }
+  }, []);
+
+   const resetGame = useCallback(() => {
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     setQuestions([]);
     setCurrentQuestionIndex(0);
     setDifficultyIndex(0);
@@ -74,7 +84,17 @@ function Quiz() {
     setIsAnswered(false);
     setExplanation(null);
     setStatus('loading');
+    setTimer(getTimeForDifficulty(DIFFICULTIES[0]));
+     setLifelines({
+      fiftyFifty: 1,
+      skip: 1,
+      extraTime: 1,
+    });
   }, []);
+
+  useEffect(() => {
+      resetGame();
+  }, [resetGame]);
 
   const loadQuestions = useCallback(async (difficulty: 'easy' | 'medium' | 'hard') => {
     setStatus('loading');
@@ -115,7 +135,14 @@ function Quiz() {
   const startTimer = useCallback(() => {
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     timerIntervalRef.current = setInterval(() => {
-      setTimer(prev => prev - 1);
+      setTimer(prev => {
+        if (prev <= 1) {
+          if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+          handleAnswer(null); // Automatically submit as time runs out
+          return 0;
+        }
+        return prev - 1;
+      });
     }, 1000);
   }, []);
 
@@ -127,16 +154,6 @@ function Quiz() {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     };
   }, [status, isAnswered, startTimer, currentQuestionIndex]);
-
-  const handleAnswerWrapper = useCallback((answer: string | null) => {
-    if (timer <= 0 && !isAnswered) {
-      handleAnswer(null);
-    }
-  }, [timer, isAnswered]);
-
-  useEffect(() => {
-    handleAnswerWrapper(null);
-  }, [handleAnswerWrapper]);
 
   const handleNextQuestion = useCallback(() => {
     setIsAnswered(false);
@@ -156,9 +173,8 @@ function Quiz() {
         setCurrentQuestionIndex(nextIndex);
     } else if (!isDailyChallenge && difficultyIndex < DIFFICULTIES.length - 1) {
         setDifficultyIndex(prev => prev + 1);
-        setCurrentQuestionIndex(nextIndex); // It will point to the first new question
+        setCurrentQuestionIndex(nextIndex);
     } else {
-        // End of quiz
         if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
         const finalResults = { score, coins, questions };
         sessionStorage.setItem('quizResults', JSON.stringify(finalResults));
@@ -166,7 +182,7 @@ function Quiz() {
     }
   }, [currentQuestionIndex, questions, difficultyIndex, router, score, coins, isDailyChallenge]);
   
-  const handlePreviousQuestion = () => {
+  const handlePreviousQuestion = useCallback(() => {
     if (currentQuestionIndex > 0) {
       setIsAnswered(false);
       setSelectedAnswer(null);
@@ -181,16 +197,18 @@ function Quiz() {
       setTimer(getTimeForDifficulty(DIFFICULTIES[prevDifficultyIndex]));
       setCurrentQuestionIndex(prevIndex);
     }
-  };
+  }, [currentQuestionIndex, difficultyIndex, isDailyChallenge]);
 
-  const handleAnswer = async (answer: string | null) => {
+  const handleAnswer = useCallback(async (answer: string | null) => {
     if (isAnswered) return;
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     setIsAnswered(true);
     setSelectedAnswer(answer);
     
     const currentQ = questions[currentQuestionIndex];
-    questions[currentQuestionIndex].userAnswer = answer ?? undefined;
+    const updatedQuestions = [...questions];
+    updatedQuestions[currentQuestionIndex].userAnswer = answer ?? undefined;
+    setQuestions(updatedQuestions);
 
     let isCorrect = answer?.trim().toLowerCase() === currentQ.answer.trim().toLowerCase();
 
@@ -200,7 +218,7 @@ function Quiz() {
 
     if (isCorrect) {
       sounds.current.correct?.triggerAttackRelease('C5', '8n');
-      setScore(prev => prev + 10 + timer); // Bonus for speed
+      setScore(prev => prev + 10 + timer);
       setCoins(prev => prev + 5);
     } else {
       sounds.current.wrong?.triggerAttackRelease('C3', '4n');
@@ -216,9 +234,9 @@ function Quiz() {
     } finally {
         setIsExplanationLoading(false);
     }
-  };
+  }, [isAnswered, questions, currentQuestionIndex, timer]);
 
-  const useFiftyFifty = () => {
+  const useFiftyFifty = useCallback(() => {
     if (coins < 10 || lifelines.fiftyFifty <= 0) {
         toast({ title: "Not enough coins or lifelines!", variant: 'destructive' });
         return;
@@ -237,9 +255,9 @@ function Quiz() {
         options: currentQ.options.map(opt => optionsToKeep.includes(opt) ? opt : `_remove_`)
     };
     setQuestions(newQuestions);
-  };
+  }, [coins, lifelines.fiftyFifty, questions, currentQuestionIndex, toast]);
 
-  const useSkip = () => {
+  const useSkip = useCallback(() => {
     if (coins < 15 || lifelines.skip <= 0) {
         toast({ title: "Not enough coins or lifelines!", variant: 'destructive' });
         return;
@@ -249,9 +267,9 @@ function Quiz() {
     setLifelines(l => ({ ...l, skip: l.skip - 1 }));
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     handleNextQuestion();
-  };
+  }, [coins, lifelines.skip, handleNextQuestion, toast]);
 
-  const useExtraTime = () => {
+  const useExtraTime = useCallback(() => {
     if (coins < 5 || lifelines.extraTime <= 0) {
         toast({ title: "Not enough coins or lifelines!", variant: 'destructive' });
         return;
@@ -260,7 +278,7 @@ function Quiz() {
     setCoins(c => c - 5);
     setLifelines(l => ({ ...l, extraTime: l.extraTime - 1 }));
     setTimer(t => t + 10);
-  };
+  }, [coins, lifelines.extraTime, toast]);
 
   if (status === 'loading' && questions.length === 0) {
     return (
