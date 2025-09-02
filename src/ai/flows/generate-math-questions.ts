@@ -44,12 +44,16 @@ const prompt = ai.definePrompt({
   name: 'generateMathQuestionsPrompt',
   input: {schema: GenerateMathQuestionsInputSchema},
   output: {schema: GenerateMathQuestionsOutputSchema},
-  prompt: `You are a math quiz question generator.  You will generate multiple choice questions of the specified difficulty.
+  prompt: `You are a math quiz question generator. Your goal is to create questions that are primarily numerical and straightforward, avoiding complex word problems, especially for easier levels.
 
 Difficulty: {{{difficulty}}}
 Number of Questions: {{{numQuestions}}}
 
-Your output should be a JSON array of questions, each with a question, options, answer, and type (MCQ, True/False, Fill-in-the-blank).
+- For 'easy' difficulty, generate basic arithmetic questions (e.g., "15 + 27", "5 * 8").
+- For 'medium' difficulty, introduce slightly more complex operations but keep them as direct numerical problems (e.g., "(12 * 5) - 10").
+- For 'hard' difficulty, you can create more challenging multi-step numerical problems, but they should still be primarily calculation-based.
+
+Your output should be a JSON array of questions, each with a question, options, answer, and type (MCQ, True/False, or Fill-in-the-blank).
 `,
 });
 
