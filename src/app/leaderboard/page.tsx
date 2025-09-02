@@ -1,13 +1,16 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { useRouter } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
 import { LeaderboardEntry } from '@/lib/types';
-import { Crown, Trophy } from 'lucide-react';
+import { Crown, Trophy, Home } from 'lucide-react';
 
 export default function LeaderboardPage() {
   const [scores, setScores] = useState<LeaderboardEntry[]>([]);
+  const router = useRouter();
 
   useEffect(() => {
     const savedScores = localStorage.getItem('leaderboard');
@@ -61,6 +64,12 @@ export default function LeaderboardPage() {
             </TableBody>
           </Table>
         </CardContent>
+        <CardFooter className="justify-center">
+            <Button onClick={() => router.push('/')}>
+                <Home className="mr-2 h-4 w-4" />
+                Go Home
+            </Button>
+        </CardFooter>
       </Card>
     </div>
   );
