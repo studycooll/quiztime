@@ -11,6 +11,7 @@ import QuizPage from '../quiz/page'; // Re-use the quiz component
 export default function DailyChallengePage() {
     const [canPlay, setCanPlay] = useState<boolean | null>(null);
     const [timeLeft, setTimeLeft] = useState('');
+    const router = useRouter();
 
     useEffect(() => {
         const lastPlayed = localStorage.getItem('dailyChallengeLastPlayed');
