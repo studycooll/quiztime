@@ -1,7 +1,7 @@
 'use server';
 
 import { generateMathQuestions, GenerateMathQuestionsOutput } from "@/ai/flows/generate-math-questions";
-import { generateExplanation, ExplanationGenerationInput } from "@/ai/flows/explanation-generation";
+import { generateExplanation, ExplanationGenerationInput, ExplanationGenerationOutput } from "@/ai/flows/explanation-generation";
 import { generateAdaptiveQuestion } from "@/ai/flows/adaptive-question-content";
 
 export async function getQuizQuestionsAction(difficulty: 'easy' | 'medium' | 'hard', numQuestions: number): Promise<GenerateMathQuestionsOutput> {

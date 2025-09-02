@@ -10,7 +10,7 @@ import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Question } from '@/lib/types';
-import { Coins, HelpCircle, ShieldHalf, SkipForward, Timer, XCircle, Sparkles, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Coins, HelpCircle, ShieldHalf, SkipForward, Timer, XCircle, Sparkles, ArrowLeft, ArrowRight, Home } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useSearchParams } from 'next/navigation';
@@ -128,11 +128,15 @@ function Quiz() {
     };
   }, [status, isAnswered, startTimer, currentQuestionIndex]);
 
-  useEffect(() => {
+  const handleAnswerWrapper = useCallback((answer: string | null) => {
     if (timer <= 0 && !isAnswered) {
       handleAnswer(null);
     }
   }, [timer, isAnswered]);
+
+  useEffect(() => {
+    handleAnswerWrapper(null);
+  }, [handleAnswerWrapper]);
 
   const handleNextQuestion = useCallback(() => {
     setIsAnswered(false);
@@ -206,7 +210,7 @@ function Quiz() {
     setIsExplanationLoading(true);
     try {
         const result = await getExplanationAction({ question: currentQ.question, answer: currentQ.answer });
-        setExplanation(result.explanation);
+        setExplanation(result);
     } catch (error) {
         setExplanation("Sorry, I couldn't get an explanation right now.");
     } finally {
@@ -309,17 +313,24 @@ function Quiz() {
               <Coins className="h-6 w-6 text-yellow-500" />
               <span>{coins}</span>
             </div>
-            <div className="text-center">
-              <p className="text-sm text-muted-foreground">Score</p>
-              <p className="text-2xl font-bold">{score}</p>
-            </div>
+             <Button variant="ghost" size="sm" onClick={() => router.push('/')}>
+              <Home className="mr-2 h-4 w-4" />
+              Go Home
+            </Button>
             <div className="flex items-center gap-2 text-lg font-bold">
               <Timer className="h-6 w-6 text-destructive" />
               <span>{timer}s</span>
             </div>
           </div>
           <Progress value={((currentQuestionIndex + 1) / totalQuestions) * 100} className="w-full" />
-          <div className="text-center mt-2 text-sm text-muted-foreground">Question {currentQuestionIndex + 1} / {totalQuestions} ({isDailyChallenge ? "Daily Challenge" : DIFFICULTIES[difficultyIndex]})</div>
+          <div className="flex justify-between items-center mt-2 text-sm text-muted-foreground">
+             <div className="text-center flex-1">
+                <p className="text-sm text-muted-foreground">Score</p>
+                <p className="text-2xl font-bold">{score}</p>
+            </div>
+            <div className="text-center flex-1">Question {currentQuestionIndex + 1} / {totalQuestions} ({isDailyChallenge ? "Daily Challenge" : DIFFICULTIES[difficultyIndex]})</div>
+             <div className="flex-1"></div>
+          </div>
         </CardHeader>
         <CardContent>
           <Card className="min-h-[150px] flex items-center justify-center p-6 text-center bg-muted/50 mb-6">
@@ -339,7 +350,7 @@ function Quiz() {
                         key={index}
                         onClick={() => handleAnswer(option)}
                         disabled={isAnswered}
-                        className={cn('h-auto py-4 text-lg whitespace-normal justify-start', getButtonClass(option))}
+                        className={cn('h-auto py-4 text-lg whitespace-normal justify-start text-black', getButtonClass(option))}
                     >
                         <span className="mr-4 font-bold">{String.fromCharCode(65 + index)}</span>
                         <span>{option}</span>
@@ -353,6 +364,7 @@ function Quiz() {
                 <Sparkles className="h-4 w-4" />
                 <AlertTitle>AI Explanation</AlertTitle>
                 <AlertDescription>
+                    <p className="font-bold mb-2">The correct answer is: {currentQ.answer}</p>
                     {isExplanationLoading ? <Skeleton className="h-4 w-3/4" /> : explanation}
                 </AlertDescription>
             </Alert>
