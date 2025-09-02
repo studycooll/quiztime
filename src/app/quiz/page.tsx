@@ -10,7 +10,7 @@ import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Question } from '@/lib/types';
-import { Coins, HelpCircle, ShieldHalf, SkipForward, Timer, XCircle, Sparkles } from 'lucide-react';
+import { Coins, HelpCircle, ShieldHalf, SkipForward, Timer, XCircle, Sparkles, ArrowLeft, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useSearchParams } from 'next/navigation';
@@ -161,6 +161,23 @@ function Quiz() {
         router.push('/results');
     }
   }, [currentQuestionIndex, questions, difficultyIndex, router, score, coins, isDailyChallenge]);
+  
+  const handlePreviousQuestion = () => {
+    if (currentQuestionIndex > 0) {
+      setIsAnswered(false);
+      setSelectedAnswer(null);
+      setExplanation(null);
+      
+      const prevIndex = currentQuestionIndex - 1;
+      let prevDifficultyIndex = difficultyIndex;
+
+      if (!isDailyChallenge && prevIndex < difficultyIndex * QUESTIONS_PER_DIFFICULTY) {
+          prevDifficultyIndex = difficultyIndex - 1;
+      }
+      setTimer(getTimeForDifficulty(DIFFICULTIES[prevDifficultyIndex]));
+      setCurrentQuestionIndex(prevIndex);
+    }
+  };
 
   const handleAnswer = async (answer: string | null) => {
     if (isAnswered) return;
@@ -195,8 +212,6 @@ function Quiz() {
     } finally {
         setIsExplanationLoading(false);
     }
-
-    setTimeout(handleNextQuestion, 4000); // Increased delay to show explanation
   };
 
   const useFiftyFifty = () => {
@@ -342,6 +357,19 @@ function Quiz() {
                 </AlertDescription>
             </Alert>
            )}
+
+            {isAnswered && (
+                <div className="flex justify-between mt-4">
+                    <Button variant="outline" onClick={handlePreviousQuestion} disabled={currentQuestionIndex === 0}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Previous
+                    </Button>
+                    <Button onClick={handleNextQuestion}>
+                        Next
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                    </Button>
+                </div>
+            )}
 
           <div className="flex justify-center gap-4 mt-8 pt-4 border-t">
             <Button variant="outline" onClick={useFiftyFifty} disabled={isAnswered || coins < 10 || lifelines.fiftyFifty <= 0 || currentQ.type !== 'MCQ'}>
