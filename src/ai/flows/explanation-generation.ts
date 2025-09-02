@@ -30,7 +30,7 @@ const prompt = ai.definePrompt({
   name: 'explanationGenerationPrompt',
   input: {schema: ExplanationGenerationInputSchema},
   output: {schema: ExplanationGenerationOutputSchema},
-  prompt: `You are an expert math tutor. Your task is to provide a clear and concise explanation for the correct answer to a given math question.
+  prompt: `You are an expert math tutor. Your task is to provide a clear, simple, and concise step-by-step explanation for the correct answer to a given math question. Break down the solution into easy-to-follow steps. Keep the explanation brief and to the point.
 
 Question: {{{question}}}
 Correct Answer: {{{answer}}}
