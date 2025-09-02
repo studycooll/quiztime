@@ -189,7 +189,7 @@ function Quiz() {
     setIsExplanationLoading(true);
     try {
         const result = await getExplanationAction({ question: currentQ.question, answer: currentQ.answer });
-        setExplanation(result);
+        setExplanation(result.explanation);
     } catch (error) {
         setExplanation("Sorry, I couldn't get an explanation right now.");
     } finally {
