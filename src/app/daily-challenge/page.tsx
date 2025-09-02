@@ -53,17 +53,7 @@ export default function DailyChallengePage() {
 
     const handleStartChallenge = () => {
         localStorage.setItem('dailyChallengeLastPlayed', new Date().toISOString());
-        // For simplicity, we redirect to a special version of the quiz page.
-        // A full implementation would have a dedicated quiz flow.
-        // For this demo, we'll mark it as started and then the user can play a normal game.
-        // A real implementation would pass a prop or use a different route.
-        
-        alert("Starting Daily Challenge! You'll be presented with 5 tricky questions.");
-        // We'll reuse the quiz component logic, but a real app would have a distinct flow.
-        // For now, let's just mark and let them play a normal game.
-        // This is a limitation of this project structure.
-        // Ideally: router.push('/quiz?mode=daily')
-        router.push('/quiz');
+        router.push('/quiz?mode=daily');
     };
 
     if (canPlay === null) {
@@ -97,9 +87,6 @@ export default function DailyChallengePage() {
         );
     }
     
-    // In a real application, you would now fetch the daily challenge questions and show the quiz UI.
-    // For this example, we show a start button which then would lead to the quiz.
-    // getDailyChallengeQuestionsAction would be called here.
     return (
         <div className="container mx-auto p-4 flex justify-center items-center h-[calc(100vh-8rem)]">
              <Card className="w-full max-w-md text-center shadow-lg animate-fade-in-down">

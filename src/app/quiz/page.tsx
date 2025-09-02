@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import * as Tone from 'tone';
-import { getQuizQuestionsAction, getExplanationAction } from '@/actions/quiz';
+import { getQuizQuestionsAction, getExplanationAction, getDailyChallengeQuestionsAction } from '@/actions/quiz';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -13,6 +13,7 @@ import { Question } from '@/lib/types';
 import { Coins, HelpCircle, ShieldHalf, SkipForward, Timer, XCircle, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { useSearchParams } from 'next/navigation';
 
 const DIFFICULTIES: ('easy' | 'medium' | 'hard')[] = ['easy', 'medium', 'hard'];
 const QUESTIONS_PER_DIFFICULTY = 5;
@@ -31,7 +32,11 @@ const getTimeForDifficulty = (difficulty: 'easy' | 'medium' | 'hard') => {
 };
 
 
-export default function QuizPage() {
+function Quiz() {
+  const searchParams = useSearchParams();
+  const mode = searchParams.get('mode');
+  const isDailyChallenge = mode === 'daily';
+
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [difficultyIndex, setDifficultyIndex] = useState(0);
@@ -59,6 +64,16 @@ export default function QuizPage() {
     sounds.current.correct = new Tone.Synth().toDestination();
     sounds.current.wrong = new Tone.MonoSynth({ oscillator: { type: 'fatsawtooth' }, envelope: { attack: 0.01, decay: 0.4, sustain: 0, release: 0.4 } }).toDestination();
     sounds.current.lifeline = new Tone.Synth({ oscillator: { type: 'pulse', width: 0.2 }, envelope: { attack: 0.01, decay: 0.1, sustain: 0, release: 0.1 } }).toDestination();
+    // Reset state when component mounts for a new game
+    setQuestions([]);
+    setCurrentQuestionIndex(0);
+    setDifficultyIndex(0);
+    setScore(0);
+    setCoins(10);
+    setSelectedAnswer(null);
+    setIsAnswered(false);
+    setExplanation(null);
+    setStatus('loading');
   }, []);
 
   const loadQuestions = useCallback(async (difficulty: 'easy' | 'medium' | 'hard') => {
@@ -73,10 +88,29 @@ export default function QuizPage() {
       toast({ title: 'Error', description: 'Could not load questions. Please try again later.', variant: 'destructive' });
     }
   }, [toast]);
+  
+  const loadDailyChallengeQuestions = useCallback(async () => {
+    setStatus('loading');
+    try {
+      const data = await getDailyChallengeQuestionsAction();
+      const formattedQuestions = data.questions.map(q => ({ ...q, userAnswer: undefined }));
+      setQuestions(formattedQuestions);
+      setStatus('playing');
+    } catch (err) {
+      setStatus('error');
+      toast({ title: 'Error', description: 'Could not load daily challenge. Please try again later.', variant: 'destructive' });
+    }
+  }, [toast]);
 
   useEffect(() => {
-    loadQuestions(DIFFICULTIES[difficultyIndex]);
-  }, [difficultyIndex, loadQuestions]);
+    if (isDailyChallenge) {
+        if(questions.length === 0) loadDailyChallengeQuestions();
+    } else {
+        if(questions.length < (difficultyIndex + 1) * QUESTIONS_PER_DIFFICULTY) {
+            loadQuestions(DIFFICULTIES[difficultyIndex]);
+        }
+    }
+  }, [difficultyIndex, loadQuestions, isDailyChallenge, loadDailyChallengeQuestions, questions.length]);
 
   const startTimer = useCallback(() => {
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
@@ -108,7 +142,7 @@ export default function QuizPage() {
     const nextIndex = currentQuestionIndex + 1;
     let nextDifficultyIndex = difficultyIndex;
 
-    if (nextIndex >= questions.length && difficultyIndex < DIFFICULTIES.length - 1) {
+    if (!isDailyChallenge && nextIndex >= questions.length && difficultyIndex < DIFFICULTIES.length - 1) {
         nextDifficultyIndex = difficultyIndex + 1;
     }
     
@@ -116,7 +150,7 @@ export default function QuizPage() {
 
     if (nextIndex < questions.length) {
         setCurrentQuestionIndex(nextIndex);
-    } else if (difficultyIndex < DIFFICULTIES.length - 1) {
+    } else if (!isDailyChallenge && difficultyIndex < DIFFICULTIES.length - 1) {
         setDifficultyIndex(prev => prev + 1);
         setCurrentQuestionIndex(nextIndex); // It will point to the first new question
     } else {
@@ -126,7 +160,7 @@ export default function QuizPage() {
         sessionStorage.setItem('quizResults', JSON.stringify(finalResults));
         router.push('/results');
     }
-  }, [currentQuestionIndex, questions, difficultyIndex, router, score, coins]);
+  }, [currentQuestionIndex, questions, difficultyIndex, router, score, coins, isDailyChallenge]);
 
   const handleAnswer = async (answer: string | null) => {
     if (isAnswered) return;
@@ -137,7 +171,11 @@ export default function QuizPage() {
     const currentQ = questions[currentQuestionIndex];
     questions[currentQuestionIndex].userAnswer = answer ?? undefined;
 
-    const isCorrect = answer === currentQ.answer;
+    let isCorrect = answer?.trim().toLowerCase() === currentQ.answer.trim().toLowerCase();
+
+    if (currentQ.type === 'Fill-in-the-blank') {
+        isCorrect = isFillInBlankCorrect(answer || "", currentQ.answer);
+    }
 
     if (isCorrect) {
       sounds.current.correct?.triggerAttackRelease('C5', '8n');
@@ -237,8 +275,8 @@ export default function QuizPage() {
   }
 
   const currentQ = questions[currentQuestionIndex];
-  if (!currentQ) return null; // Or a loading/end state
-  const totalQuestions = DIFFICULTIES.length * QUESTIONS_PER_DIFFICULTY;
+  if (!currentQ) return <div className="container mx-auto p-4 text-center">Loading...</div>;
+  const totalQuestions = isDailyChallenge ? questions.length : DIFFICULTIES.length * QUESTIONS_PER_DIFFICULTY;
   
   const getButtonClass = (option: string) => {
     if (!isAnswered) return 'bg-secondary hover:bg-secondary/80 text-secondary-foreground';
@@ -266,7 +304,7 @@ export default function QuizPage() {
             </div>
           </div>
           <Progress value={((currentQuestionIndex + 1) / totalQuestions) * 100} className="w-full" />
-          <div className="text-center mt-2 text-sm text-muted-foreground">Question {currentQuestionIndex + 1} / {totalQuestions} ({DIFFICULTIES[difficultyIndex]})</div>
+          <div className="text-center mt-2 text-sm text-muted-foreground">Question {currentQuestionIndex + 1} / {totalQuestions} ({isDailyChallenge ? "Daily Challenge" : DIFFICULTIES[difficultyIndex]})</div>
         </CardHeader>
         <CardContent>
           <Card className="min-h-[150px] flex items-center justify-center p-6 text-center bg-muted/50 mb-6">
@@ -286,7 +324,7 @@ export default function QuizPage() {
                         key={index}
                         onClick={() => handleAnswer(option)}
                         disabled={isAnswered}
-                        className={cn('h-auto py-4 text-lg whitespace-normal justify-start text-foreground', getButtonClass(option))}
+                        className={cn('h-auto py-4 text-lg whitespace-normal justify-start', getButtonClass(option))}
                     >
                         <span className="mr-4 font-bold">{String.fromCharCode(65 + index)}</span>
                         <span>{option}</span>
@@ -331,4 +369,13 @@ const isFillInBlankCorrect = (userInput: string, correctAnswer: string) => {
         return Math.abs(userNum - correctNum) < 0.01;
     }
     return userInput.trim().toLowerCase() === correctAnswer.trim().toLowerCase();
+}
+
+
+export default function QuizPage() {
+    return (
+        <React.Suspense fallback={<div className="container mx-auto p-4 text-center">Loading...</div>}>
+            <Quiz />
+        </React.Suspense>
+    )
 }
