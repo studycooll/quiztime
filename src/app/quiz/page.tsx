@@ -16,7 +16,20 @@ import { useToast } from '@/hooks/use-toast';
 
 const DIFFICULTIES: ('easy' | 'medium' | 'hard')[] = ['easy', 'medium', 'hard'];
 const QUESTIONS_PER_DIFFICULTY = 5;
-const INITIAL_TIME = 30;
+
+const getTimeForDifficulty = (difficulty: 'easy' | 'medium' | 'hard') => {
+  switch (difficulty) {
+    case 'easy':
+      return 30;
+    case 'medium':
+      return 45;
+    case 'hard':
+      return 60;
+    default:
+      return 30;
+  }
+};
+
 
 export default function QuizPage() {
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -24,7 +37,7 @@ export default function QuizPage() {
   const [difficultyIndex, setDifficultyIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [coins, setCoins] = useState(10);
-  const [timer, setTimer] = useState(INITIAL_TIME);
+  const [timer, setTimer] = useState(getTimeForDifficulty(DIFFICULTIES[0]));
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [isAnswered, setIsAnswered] = useState(false);
   const [status, setStatus] = useState<'loading' | 'playing' | 'error'>('loading');
@@ -88,9 +101,15 @@ export default function QuizPage() {
   const handleNextQuestion = useCallback(() => {
     setIsAnswered(false);
     setSelectedAnswer(null);
-    setTimer(INITIAL_TIME);
-
+    
     const nextIndex = currentQuestionIndex + 1;
+    let nextDifficultyIndex = difficultyIndex;
+
+    if (nextIndex >= questions.length && difficultyIndex < DIFFICULTIES.length - 1) {
+        nextDifficultyIndex = difficultyIndex + 1;
+    }
+    
+    setTimer(getTimeForDifficulty(DIFFICULTIES[nextDifficultyIndex]));
 
     if (nextIndex < questions.length) {
         setCurrentQuestionIndex(nextIndex);

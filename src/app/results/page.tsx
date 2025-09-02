@@ -74,13 +74,15 @@ export default function ResultsPage() {
   
   const getMotivationalMessage = () => {
     if (!results) return { title: '', description: '', icon: <span /> };
-    const percentage = (results.score / ((results.questions.length * (10 + INITIAL_TIME/2))))) * 100;
+    // Note: This calculation is an approximation. A more accurate one would need the exact timer values for each question.
+    const maxScore = results.questions.length * (10 + 45); // Assuming average of 45s bonus
+    const percentage = (results.score / maxScore) * 100;
     if (percentage > 80) return { title: "Maths Genius!", description: "You're a true number wizard!", icon: <Trophy className="h-12 w-12 text-yellow-500" /> };
     if (percentage > 50) return { title: "Great Job!", description: "You have a solid math mind.", icon: <Award className="h-12 w-12 text-primary" /> };
     if (percentage > 20) return { title: "Good Effort!", description: "Practice makes perfect. Keep it up!", icon: <Brain className="h-12 w-12 text-green-500" /> };
     return { title: "Keep Practicing!", description: "Every attempt is a step forward.", icon: <Target className="h-12 w-12 text-red-500" /> };
   };
-  const INITIAL_TIME = 30; // From quiz page
+  
   const motivationalMessage = getMotivationalMessage();
 
   if (!results) {
