@@ -31,6 +31,17 @@ const getTimeForDifficulty = (difficulty: 'easy' | 'medium' | 'hard') => {
   }
 };
 
+// Helper to handle fill in the blank answers.
+// This is not perfect, as it won't handle complex math answers well.
+const isFillInBlankCorrect = (userInput: string, correctAnswer: string) => {
+    const userNum = parseFloat(userInput.trim());
+    const correctNum = parseFloat(correctAnswer.trim());
+    if(!isNaN(userNum) && !isNaN(correctNum)) {
+        return Math.abs(userNum - correctNum) < 0.01;
+    }
+    return userInput.trim().toLowerCase() === correctAnswer.trim().toLowerCase();
+}
+
 
 function Quiz() {
   const searchParams = useSearchParams();
@@ -131,6 +142,43 @@ function Quiz() {
         }
     }
   }, [difficultyIndex, loadQuestions, isDailyChallenge, loadDailyChallengeQuestions, questions.length]);
+  
+  const handleAnswer = useCallback(async (answer: string | null) => {
+    if (isAnswered) return;
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+    setIsAnswered(true);
+    setSelectedAnswer(answer);
+    
+    const currentQ = questions[currentQuestionIndex];
+    const updatedQuestions = [...questions];
+    updatedQuestions[currentQuestionIndex].userAnswer = answer ?? undefined;
+    setQuestions(updatedQuestions);
+
+    let isCorrect = answer?.trim().toLowerCase() === currentQ.answer.trim().toLowerCase();
+
+    if (currentQ.type === 'Fill-in-the-blank') {
+        isCorrect = isFillInBlankCorrect(answer || "", currentQ.answer);
+    }
+
+    if (isCorrect) {
+      sounds.current.correct?.triggerAttackRelease('C5', '8n');
+      setScore(prev => prev + 10 + timer);
+      setCoins(prev => prev + 5);
+    } else {
+      sounds.current.wrong?.triggerAttackRelease('C3', '4n');
+      setScore(prev => prev - 5);
+    }
+    
+    setIsExplanationLoading(true);
+    try {
+        const result = await getExplanationAction({ question: currentQ.question, answer: currentQ.answer });
+        setExplanation(result);
+    } catch (error) {
+        setExplanation("Sorry, I couldn't get an explanation right now.");
+    } finally {
+        setIsExplanationLoading(false);
+    }
+  }, [isAnswered, questions, currentQuestionIndex, timer]);
 
   const startTimer = useCallback(() => {
     if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
@@ -144,7 +192,7 @@ function Quiz() {
         return prev - 1;
       });
     }, 1000);
-  }, []);
+  }, [handleAnswer]);
 
   useEffect(() => {
     if (status === 'playing' && !isAnswered) {
@@ -198,43 +246,6 @@ function Quiz() {
       setCurrentQuestionIndex(prevIndex);
     }
   }, [currentQuestionIndex, difficultyIndex, isDailyChallenge]);
-
-  const handleAnswer = useCallback(async (answer: string | null) => {
-    if (isAnswered) return;
-    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
-    setIsAnswered(true);
-    setSelectedAnswer(answer);
-    
-    const currentQ = questions[currentQuestionIndex];
-    const updatedQuestions = [...questions];
-    updatedQuestions[currentQuestionIndex].userAnswer = answer ?? undefined;
-    setQuestions(updatedQuestions);
-
-    let isCorrect = answer?.trim().toLowerCase() === currentQ.answer.trim().toLowerCase();
-
-    if (currentQ.type === 'Fill-in-the-blank') {
-        isCorrect = isFillInBlankCorrect(answer || "", currentQ.answer);
-    }
-
-    if (isCorrect) {
-      sounds.current.correct?.triggerAttackRelease('C5', '8n');
-      setScore(prev => prev + 10 + timer);
-      setCoins(prev => prev + 5);
-    } else {
-      sounds.current.wrong?.triggerAttackRelease('C3', '4n');
-      setScore(prev => prev - 5);
-    }
-    
-    setIsExplanationLoading(true);
-    try {
-        const result = await getExplanationAction({ question: currentQ.question, answer: currentQ.answer });
-        setExplanation(result);
-    } catch (error) {
-        setExplanation("Sorry, I couldn't get an explanation right now.");
-    } finally {
-        setIsExplanationLoading(false);
-    }
-  }, [isAnswered, questions, currentQuestionIndex, timer]);
 
   const useFiftyFifty = useCallback(() => {
     if (coins < 10 || lifelines.fiftyFifty <= 0) {
@@ -417,18 +428,6 @@ function Quiz() {
     </div>
   );
 }
-
-// Helper to handle fill in the blank answers.
-// This is not perfect, as it won't handle complex math answers well.
-const isFillInBlankCorrect = (userInput: string, correctAnswer: string) => {
-    const userNum = parseFloat(userInput.trim());
-    const correctNum = parseFloat(correctAnswer.trim());
-    if(!isNaN(userNum) && !isNaN(correctNum)) {
-        return Math.abs(userNum - correctNum) < 0.01;
-    }
-    return userInput.trim().toLowerCase() === correctAnswer.trim().toLowerCase();
-}
-
 
 export default function QuizPage() {
     return (
