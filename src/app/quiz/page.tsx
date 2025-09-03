@@ -105,7 +105,8 @@ function Quiz() {
 
   useEffect(() => {
       resetGame();
-  }, [resetGame]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const loadQuestions = useCallback(async (difficulty: 'easy' | 'medium' | 'hard') => {
     setStatus('loading');
@@ -156,8 +157,8 @@ function Quiz() {
 
     let isCorrect = answer?.trim().toLowerCase() === currentQ.answer.trim().toLowerCase();
 
-    if (currentQ.type === 'Fill-in-the-blank') {
-        isCorrect = isFillInBlankCorrect(answer || "", currentQ.answer);
+    if (currentQ.type === 'Fill-in-the-blank' && answer) {
+        isCorrect = isFillInBlankCorrect(answer, currentQ.answer);
     }
 
     if (isCorrect) {
